@@ -29,13 +29,13 @@ public class KeyboardEventHandler {
     public init(injector: TextInjecting) {
         self.engine = VNEngine()
         self.injector = injector
-        applyDefaultSettings()
+        applySettings(spellCheckEnabled: true)
     }
 
-    private func applyDefaultSettings() {
+    private func applySettings(spellCheckEnabled: Bool) {
         var settings = VNEngine.EngineSettings()
         settings.inputMethod = .telex
-        settings.spellCheckEnabled = true
+        settings.spellCheckEnabled = spellCheckEnabled
         settings.restoreIfWrongSpelling = true
         settings.quickTelexEnabled = false
         engine.updateSettings(settings)
@@ -52,10 +52,7 @@ public class KeyboardEventHandler {
 
     public func setEnglishDetection(enabled: Bool) {
         isEnglishDetectionEnabled = enabled
-        var settings = VNEngine.EngineSettings()
-        settings.inputMethod = currentInputMethod
-        settings.spellCheckEnabled = enabled
-        engine.updateSettings(settings)
+        applySettings(spellCheckEnabled: enabled)
     }
 
     public func resetEngine() {

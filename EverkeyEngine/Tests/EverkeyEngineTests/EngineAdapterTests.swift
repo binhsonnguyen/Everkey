@@ -55,6 +55,32 @@ final class EngineAdapterTests: XCTestCase {
         XCTAssertEqual(injector.injectedText, "â")
     }
 
+    func testDoubledConsonantsStayAsTyped() {
+        let (handler, _) = makeHandler()
+        assertDoubledConsonantsStayAsTyped(handler)
+    }
+
+    func testDoubledConsonantsStayAsTypedAfterChangingEnglishDetection() {
+        for enabled in [true, false] {
+            let (handler, _) = makeHandler()
+            handler.setEnglishDetection(enabled: enabled)
+            assertDoubledConsonantsStayAsTyped(handler)
+        }
+    }
+
+    private func assertDoubledConsonantsStayAsTyped(
+        _ handler: KeyboardEventHandler, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let consonants: [(Character, Int64)] = [("c", 0x08), ("t", 0x11), ("p", 0x23)]
+        for (consonant, keyCode) in consonants {
+            handler.resetEngine()
+            for _ in 1...3 {
+                let suppressed = handler.handleEvent(keyDown(consonant, keyCode: keyCode))
+                XCTAssertFalse(suppressed, "'\(consonant)' should pass through unchanged", file: file, line: line)
+            }
+        }
+    }
+
     func testWordBreakResetsEngine() {
         // After typing 'a', hitting space should pass through (no transformation)
         let (handler, _) = makeHandler()
