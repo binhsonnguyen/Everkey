@@ -5,7 +5,14 @@
 # Bản .dmg này KHÔNG notarize → người dùng phải "Open Anyway" một lần lúc cài đầu
 # (System Settings → Privacy & Security). Nhưng các bản update sau giữ nguyên quyền
 # Accessibility nhờ ký cùng self-signed cert.
+#
+# Cách dùng:
+#   bash scripts/release.sh             # chỉ build .dmg, không phát hành
+#   bash scripts/release.sh notes.md    # build, tạo GitHub Release, cập nhật Homebrew cask
 set -e
+
+NOTES_FILE="${1:-}"
+REPO="binhsonnguyen/Everkey"
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SIGN_DIR="$HOME/.everkey-signing"
@@ -20,6 +27,30 @@ DERIVED="$PROJECT_DIR/.build-release"
 PW="$(cat "$PW_FILE")"
 
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PROJECT_DIR/Everkey/Info.plist")"
+
+ensure_ready_to_publish() {
+  [ -f "$NOTES_FILE" ] || { echo "❌ Không thấy file ghi chú: $NOTES_FILE"; exit 1; }
+  gh auth status >/dev/null 2>&1 || { echo "❌ Chưa đăng nhập GitHub. Chạy: gh auth login"; exit 1; }
+  [ -z "$(git -C "$PROJECT_DIR" status --porcelain)" ] || { echo "❌ Còn thay đổi chưa commit"; exit 1; }
+  git -C "$PROJECT_DIR" fetch -q origin main
+  [ "$(git -C "$PROJECT_DIR" rev-parse HEAD)" = "$(git -C "$PROJECT_DIR" rev-parse origin/main)" ] \
+    || { echo "❌ HEAD khác origin/main — push trước khi phát hành"; exit 1; }
+  local existing_tag
+  existing_tag="$(git -C "$PROJECT_DIR" ls-remote --tags origin "refs/tags/v$VERSION")"
+  [ -z "$existing_tag" ] || { echo "❌ v$VERSION đã phát hành — tăng version trong Info.plist trước"; exit 1; }
+}
+
+publish() {
+  echo "→ Tạo GitHub Release v$VERSION..."
+  gh release create "v$VERSION" "$DMG" -R "$REPO" --title "v$VERSION" \
+    --notes-file "$NOTES_FILE" --target "$(git -C "$PROJECT_DIR" rev-parse HEAD)"
+
+  echo "→ Cập nhật Homebrew cask..."
+  bash "$PROJECT_DIR/scripts/update-cask.sh" "$VERSION" \
+    || { echo "❌ Release đã lên nhưng cask chưa. Chạy lại: bash scripts/update-cask.sh $VERSION"; exit 1; }
+}
+
+if [ -n "$NOTES_FILE" ]; then ensure_ready_to_publish; fi
 
 echo "→ Build Release v$VERSION (không phụ thuộc cert Apple)..."
 rm -rf "$DERIVED"
@@ -60,4 +91,8 @@ rm -rf "$STAGE"
 
 echo ""
 echo "✅ Xong: $DMG"
-echo "   Upload file này lên GitHub Release (tag v$VERSION)."
+if [ -n "$NOTES_FILE" ]; then
+  publish
+else
+  echo "   Chưa phát hành. Để phát hành: bash scripts/release.sh <file-ghi-chú.md>"
+fi
