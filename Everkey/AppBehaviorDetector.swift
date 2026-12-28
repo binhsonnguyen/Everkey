@@ -5,10 +5,12 @@ enum InjectionMode {
     case slowTerminal   // Terminal: 8ms BS, 25ms wait, 8ms text, one-by-one
     case slowIDE        // JetBrains: 12ms BS, 30ms wait, 12ms text, one-by-one
     case addressBar     // Browser address bars: U+202F workaround
+    case spotlight      // Spotlight: thay chữ qua Accessibility; delay chỉ dùng khi cách đó thất bại
 
     var delays: (backspace: UInt32, wait: UInt32, text: UInt32) {
         switch self {
         case .fast, .addressBar: return (0, 0, 0)
+        case .spotlight:         return (1_000, 3_000, 1_000)
         case .slowTerminal:      return (8_000, 25_000, 8_000)
         case .slowIDE:           return (12_000, 30_000, 12_000)
         }
@@ -40,38 +42,31 @@ class AppBehaviorDetector {
     }
 
     func detectMode() -> InjectionMode {
-        if isInAddressBar() { return .addressBar }
+        if let mode = modeForFocusedField() { return mode }
         guard let bundleID = currentBundleID else { return .fast }
         if Self.terminalBundleIDs.contains(bundleID) { return .slowTerminal }
         if bundleID.hasPrefix("com.jetbrains") { return .slowIDE }
         return .fast
     }
 
-    // MARK: - AX Address Bar Detection
+    // MARK: - Focused Field Detection
 
-    private func isInAddressBar() -> Bool {
-        let systemWide = AXUIElementCreateSystemWide()
-        var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &ref) == .success,
-              let ref else { return false }
-        let element = ref as! AXUIElement
+    /// Ô nhập có tự điền gợi ý thì cần cách chèn riêng, bất kể thuộc app nào.
+    private func modeForFocusedField() -> InjectionMode? {
+        guard let field = AXUIElement.focused else { return nil }
 
-        if let id = axString(element, kAXIdentifierAttribute as String) {
-            // Safari, Firefox / Zen
-            if id == "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD" || id == "urlbar-input" { return true }
+        switch field.string(of: kAXIdentifierAttribute) {
+        // Không dựa vào bundle ID: từ macOS 27 Spotlight chạy trong com.apple.campo ("Siri AI")
+        case "SpotlightSearchField": return .spotlight
+        // Safari, Firefox / Zen
+        case "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD", "urlbar-input": return .addressBar
+        default: break
         }
 
-        if let desc = axString(element, kAXDescriptionAttribute as String) {
-            // Chrome, Edge, Brave, Opera
-            if desc == "Address and search bar" || desc == "Address field" { return true }
+        switch field.string(of: kAXDescriptionAttribute) {
+        // Chrome, Edge, Brave, Opera
+        case "Address and search bar", "Address field": return .addressBar
+        default: return nil
         }
-
-        return false
-    }
-
-    private func axString(_ element: AXUIElement, _ attribute: String) -> String? {
-        var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success else { return nil }
-        return ref as? String
     }
 }

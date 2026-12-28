@@ -3,6 +3,9 @@ import Foundation
 
 class CharacterInjector {
     func inject(backspaceCount: Int, text: String, proxy: CGEventTapProxy, mode: InjectionMode = .fast) {
+        if mode == .spotlight && backspaceCount > 0
+            && AccessibilityTextReplacer.replaceBeforeCaret(count: backspaceCount, with: text) { return }
+
         guard let source = CGEventSource(stateID: .privateState) else { return }
         let delays = mode.delays
 
