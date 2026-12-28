@@ -23,7 +23,7 @@ Bộ gõ tiếng Việt cho macOS — đơn giản, hoạt động được.
 **Homebrew:**
 
 ```bash
-brew install --cask --no-quarantine binhsonnguyen/everkey/everkey
+brew install --cask binhsonnguyen/everkey/everkey
 ```
 
 **Hoặc tải trực tiếp:** lấy file `.dmg` mới nhất ở trang [Releases](../../releases),
@@ -34,8 +34,6 @@ mở ra rồi kéo **Everkey** vào thư mục **Applications**.
 Everkey không ký bởi Apple nên macOS sẽ chặn lần đầu. Mở bằng:
 
 > **System Settings → Privacy & Security → Security → Open Anyway**
-
-(Cài bằng Homebrew với `--no-quarantine` thì bỏ qua được bước này.)
 
 ### Cấp quyền
 
